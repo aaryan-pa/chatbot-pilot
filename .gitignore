@@ -1,0 +1,6 @@
+.env
+.venv/
+debug-*.log
+papers/
+__pycache__/
+*.pyc
