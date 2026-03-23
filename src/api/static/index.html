@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Paper QA</title>
+    <style>
+      :root {
+        --bg: #eef2f7;
+        --card: rgba(255, 255, 255, 0.88);
+        --text: #101525;
+        --muted: #54607a;
+        --border: rgba(255, 255, 255, 0.55);
+        --accent: #2f6df5;
+        --accent-hover: #1f5ae0;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: Inter, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+        background: linear-gradient(180deg, #dce7f8 0%, var(--bg) 42%, #f6f8fc 100%);
+        color: var(--text);
+      }
+
+      .wrap {
+        max-width: 980px;
+        margin: 34px auto;
+        padding: 0 20px 52px;
+      }
+
+      .hero {
+        position: relative;
+        border-radius: 22px;
+        overflow: hidden;
+        min-height: 240px;
+        background-image: linear-gradient(
+            110deg,
+            rgba(11, 21, 44, 0.65) 10%,
+            rgba(25, 42, 84, 0.45) 45%,
+            rgba(30, 51, 96, 0.2) 100%
+          ),
+          url("/hero-image?v=campus");
+        background-size: cover;
+        background-position: center;
+        box-shadow: 0 18px 42px rgba(23, 34, 67, 0.25);
+        margin-bottom: 18px;
+      }
+
+      .hero-content {
+        padding: 28px 30px;
+        max-width: 620px;
+        color: #f7faff;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 0.78rem;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        margin-bottom: 10px;
+      }
+
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        box-shadow: 0 14px 32px rgba(35, 48, 88, 0.12);
+        padding: 26px;
+        backdrop-filter: blur(9px);
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: 1.7rem;
+        letter-spacing: -0.02em;
+      }
+
+      .sub {
+        margin: 0 0 18px;
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+
+      textarea {
+        width: 100%;
+        min-height: 120px;
+        border: 1px solid #d8e0ef;
+        border-radius: 12px;
+        padding: 14px;
+        font-size: 1rem;
+        resize: vertical;
+        outline: none;
+        transition: border-color 0.18s ease, box-shadow 0.18s ease;
+        background: #ffffff;
+      }
+
+      textarea:focus {
+        border-color: #8cb2fa;
+        box-shadow: 0 0 0 3px rgba(64, 117, 247, 0.12);
+      }
+
+      .row {
+        margin-top: 14px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      button {
+        border: 0;
+        border-radius: 10px;
+        padding: 10px 16px;
+        background: var(--accent);
+        color: #fff;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.18s ease, transform 0.08s ease;
+      }
+
+      button:hover {
+        background: var(--accent-hover);
+      }
+
+      button:active {
+        transform: translateY(1px);
+      }
+
+      button[disabled] {
+        opacity: 0.7;
+        cursor: not-allowed;
+      }
+
+      .status {
+        color: var(--muted);
+        font-size: 0.92rem;
+        min-height: 18px;
+      }
+
+      .result {
+        margin-top: 20px;
+        border-top: 1px solid var(--border);
+        padding-top: 20px;
+      }
+
+      .answer {
+        white-space: pre-wrap;
+        line-height: 1.55;
+      }
+
+      .sources {
+        margin-top: 14px;
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+
+      .sources ul {
+        margin: 8px 0 0;
+        padding-left: 18px;
+      }
+
+      .error {
+        color: #b42318;
+      }
+
+      @media (max-width: 680px) {
+        .hero {
+          min-height: 210px;
+        }
+
+        .hero-content {
+          padding: 22px 20px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <section class="hero">
+        <div class="hero-content">
+          <div class="eyebrow">Research RAG Studio</div>
+          <h1>Ask Your Papers</h1>
+          <p class="sub" style="color: rgba(239, 245, 255, 0.9); margin-bottom: 0;">
+            Grounded answers with citations from your indexed research PDFs.
+          </p>
+        </div>
+      </section>
+
+      <section class="card">
+        <p class="sub">Enter a research question. Answers are grounded in your indexed papers.</p>
+
+        <textarea
+          id="question"
+          placeholder="e.g. What method did the authors use for protein quantitation?"
+        ></textarea>
+
+        <div class="row">
+          <button id="askBtn">Ask</button>
+          <span class="status" id="status"></span>
+        </div>
+
+        <div class="result" id="result" hidden>
+          <div class="answer" id="answer"></div>
+          <div class="sources" id="sources"></div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const askBtn = document.getElementById("askBtn");
+      const questionEl = document.getElementById("question");
+      const statusEl = document.getElementById("status");
+      const resultEl = document.getElementById("result");
+      const answerEl = document.getElementById("answer");
+      const sourcesEl = document.getElementById("sources");
+
+      function setLoading(isLoading) {
+        askBtn.disabled = isLoading;
+        askBtn.textContent = isLoading ? "Asking..." : "Ask";
+        statusEl.textContent = isLoading ? "Querying model and retrieval..." : "";
+        statusEl.classList.remove("error");
+      }
+
+      function renderSources(sources) {
+        if (!Array.isArray(sources) || sources.length === 0) {
+          sourcesEl.innerHTML = "<strong>Sources:</strong> none returned";
+          return;
+        }
+        const items = sources
+          .map((s) => `<li>${s.filename || "unknown"}, p.${s.page ?? "?"}</li>`)
+          .join("");
+        sourcesEl.innerHTML = `<strong>Sources:</strong><ul>${items}</ul>`;
+      }
+
+      async function askQuestion() {
+        const question = questionEl.value.trim();
+        if (!question) {
+          statusEl.textContent = "Please enter a question.";
+          statusEl.classList.add("error");
+          return;
+        }
+
+        setLoading(true);
+        resultEl.hidden = true;
+        answerEl.textContent = "";
+        sourcesEl.textContent = "";
+
+        try {
+          const res = await fetch("/ask", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ question }),
+          });
+          const data = await res.json();
+
+          if (!res.ok) {
+            throw new Error(data.detail || "Request failed");
+          }
+
+          answerEl.textContent = data.answer || "";
+          renderSources(data.sources || []);
+          resultEl.hidden = false;
+          statusEl.textContent = "Done";
+        } catch (err) {
+          statusEl.textContent = `Error: ${err.message}`;
+          statusEl.classList.add("error");
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      askBtn.addEventListener("click", askQuestion);
+      questionEl.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+          askQuestion();
+        }
+      });
+    </script>
+  </body>
+</html>
