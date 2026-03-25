@@ -17,6 +17,7 @@ def _ensure_src_on_path() -> None:
         sys.path.append(str(root))
 
 
+# Canonical expected fallback for out-of-context questions.
 INSUFFICIENT_INFO_ANSWER = "I don't have enough information in the provided papers"
 
 
@@ -25,6 +26,7 @@ def _build_examples(
     max_examples: int,
     negatives_every: int,
 ) -> List[Dict[str, Any]]:
+    # Synthesize a mix of positive and negative RAG testcases from chunk metadata.
     examples: List[Dict[str, Any]] = []
     for idx, chunk in enumerate(chunks):
         metadata = chunk.metadata or {}
@@ -47,6 +49,7 @@ def _build_examples(
         )
         answer = f"{snippet}\n\n[{source}, p.{page}]"
 
+        # Positive testcase: straightforward grounded retrieval prompt.
         examples.append(
             {
                 "inputs": {"question": question_direct},
@@ -62,6 +65,7 @@ def _build_examples(
         if len(examples) >= max_examples:
             break
 
+        # Positive testcase: prompts model to produce compact cited answer.
         examples.append(
             {
                 "inputs": {"question": question_citation},
@@ -78,6 +82,7 @@ def _build_examples(
             break
 
         if negatives_every > 0 and idx % negatives_every == 0:
+            # Negative testcase: intentionally unrelated topic should trigger fallback answer.
             question_negative = (
                 f"What does {source} page {page} say about quantum teleportation in this excerpt? "
                 f"\"{snippet}\""
@@ -154,6 +159,7 @@ def main() -> None:
 
     client = Client()
     try:
+        # Reuse existing dataset to allow incremental testcase expansion.
         dataset = client.read_dataset(dataset_name=args.dataset_name)
         print(f"Using existing dataset: {dataset.name} ({dataset.id})")
     except Exception:

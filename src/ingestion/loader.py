@@ -29,6 +29,7 @@ def load_and_chunk_pdfs(folder_path: str | Path = "./papers") -> List[Document]:
         return []
 
     splitter = RecursiveCharacterTextSplitter(
+        # Character splitter approximates token budgets for model context windows.
         chunk_size=512,
         chunk_overlap=50,
     )
@@ -37,6 +38,7 @@ def load_and_chunk_pdfs(folder_path: str | Path = "./papers") -> List[Document]:
 
     for pdf_path in pdf_files:
         try:
+            # Load all pages as LangChain Document objects.
             loader = PyMuPDFLoader(str(pdf_path))
             page_docs = loader.load()
         except Exception as exc:
@@ -55,6 +57,7 @@ def load_and_chunk_pdfs(folder_path: str | Path = "./papers") -> List[Document]:
                 page_number = -1
 
             normalized_meta = {
+                # "source" acts as paper identifier throughout retrieval and citations.
                 "source": pdf_path.name,
                 "page": page_number,
             }
@@ -69,6 +72,7 @@ def load_and_chunk_pdfs(folder_path: str | Path = "./papers") -> List[Document]:
             )
 
             for idx, chunk in enumerate(page_chunks):
+                # Keep deterministic chunk_index per page for traceability/debugging.
                 chunk.metadata = {
                     **chunk.metadata,
                     "source": pdf_path.name,

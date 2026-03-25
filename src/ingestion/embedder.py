@@ -26,12 +26,14 @@ except ModuleNotFoundError:
 
 EMBEDDING_MODEL = "BAAI/bge-large-en-v1.5"
 VECTOR_SIZE = 1024
+# Smaller batch size reduces provider timeouts and transient failures.
 BATCH_SIZE = 10
 EMBED_TIMEOUT_SECONDS = 60.0
 EMBED_MAX_RETRIES = 5
 BATCH_MAX_RETRIES = 5
 BACKOFF_BASE_SECONDS = 2.0
 BACKOFF_MAX_SECONDS = 30.0
+# Lightweight pacing between successful batches to reduce burst pressure.
 INTER_BATCH_SLEEP_SECONDS = 0.75
 
 
@@ -45,6 +47,7 @@ class HuggingFaceRouterEmbeddings(Embeddings):
     def _embed(self, text: str) -> List[float]:
         for attempt in range(1, EMBED_MAX_RETRIES + 1):
             try:
+                # Feature extraction returns one embedding vector for the input text.
                 vector = self.client.feature_extraction(text=text, model=self.model_name)
                 as_list = vector.tolist()  # numpy array -> Python list
                 if as_list and isinstance(as_list[0], list):
@@ -59,6 +62,7 @@ class HuggingFaceRouterEmbeddings(Embeddings):
             except (HfHubHTTPError, TimeoutError, OSError) as exc:
                 if attempt == EMBED_MAX_RETRIES:
                     raise
+                # Exponential backoff + jitter for transient upstream errors.
                 backoff = min(BACKOFF_BASE_SECONDS * (2 ** (attempt - 1)), BACKOFF_MAX_SECONDS)
                 sleep_for = backoff + random.uniform(0.0, 0.75)
                 print(
@@ -75,11 +79,13 @@ class HuggingFaceRouterEmbeddings(Embeddings):
 
 
 def _batched(items: List[Document], batch_size: int) -> Iterable[List[Document]]:
+    # Yield fixed-size slices to keep API requests predictable.
     for i in range(0, len(items), batch_size):
         yield items[i : i + batch_size]
 
 
 def _required_env(name: str) -> str:
+    # Centralized config validation for clearer startup failures.
     value = os.getenv(name)
     if not value:
         raise ValueError(f"Missing required environment variable: {name}")
@@ -110,6 +116,7 @@ def run_ingestion(papers_path: str | Path = "./papers") -> int:
     client = QdrantClient(url=qdrant_url, api_key=qdrant_api_key)
 
     if not client.collection_exists(collection_name):
+        # Create collection once with expected embedding dimension + similarity metric.
         client.create_collection(
             collection_name=collection_name,
             vectors_config=VectorParams(size=VECTOR_SIZE, distance=Distance.COSINE),
@@ -129,6 +136,7 @@ def run_ingestion(papers_path: str | Path = "./papers") -> int:
     )
 
     total = len(documents)
+    # Resume from existing point count to avoid reprocessing already ingested chunks.
     existing_count = client.count(collection_name, exact=True).count
     resume_index = min(existing_count, total)
 
@@ -146,6 +154,7 @@ def run_ingestion(papers_path: str | Path = "./papers") -> int:
     for idx, batch in enumerate(_batched(pending_documents, BATCH_SIZE), start=1):
         for attempt in range(1, BATCH_MAX_RETRIES + 1):
             try:
+                # LangChain Qdrant wrapper handles embedding + upsert in one call.
                 vectorstore.add_documents(batch)
                 break
             except Exception as exc:

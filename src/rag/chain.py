@@ -16,6 +16,7 @@ try:
 except ModuleNotFoundError:
     import sys
 
+    # Support direct execution contexts where project root is not on sys.path.
     sys.path.append(str(Path(__file__).resolve().parents[2]))
     from src.ingestion.embedder import EMBEDDING_MODEL, HuggingFaceRouterEmbeddings
 
@@ -37,6 +38,7 @@ def _required_env(name: str) -> str:
 
 
 def _extract_sources(docs: List[Document]) -> List[Dict[str, Any]]:
+    # Build unique source/page pairs for response metadata.
     unique: Set[Tuple[str, int]] = set()
     sources: List[Dict[str, Any]] = []
 
@@ -56,6 +58,7 @@ def _extract_sources(docs: List[Document]) -> List[Dict[str, Any]]:
 
 
 def _format_context(docs: List[Document]) -> str:
+    # Flatten retrieved docs into a readable prompt context block.
     blocks: List[str] = []
     for idx, doc in enumerate(docs, start=1):
         metadata = doc.metadata or {}
@@ -89,6 +92,7 @@ def answer_question(question: str) -> Dict[str, Any]:
     )
 
     retriever = vectorstore.as_retriever(
+        # MMR reduces redundant chunks while preserving relevance.
         search_type="mmr",
         search_kwargs={"k": 5, "fetch_k": 20},
     )
@@ -113,6 +117,7 @@ def answer_question(question: str) -> Dict[str, Any]:
         temperature=0.1,
     )
 
+    # LCEL composition: prompt template -> chat model.
     chain = prompt | llm
     response = chain.invoke({"question": question, "context": context})
 
